@@ -15,11 +15,16 @@ import torch
 import connectivity_experiment as e
 from connectivity_guard import _probe
 
-ROOT = Path("/home/jovyan/dimativator/swd-ramp-124m-20261202")
+ROOT = Path("/home/jovyan/dimativator/swd-optimizers-124m-20261203")
+EXPECTED = "dcc2314d6bdbc8889a535742fdf0fa5a7348e5a536de7e214f26e8c93e03e7fb"
 ANCHOR = ROOT / "adamw.pt"
 BRANCHES = ["linear5", "linear10", "linear25", "linear50", "linear75", "fixed10", "fixed25"]
 STAGE = sys.argv[1]
-assert STAGE in ["anchor", *BRANCHES]
+EXTENSIONS = [f"{kind}_{schedule}" for kind in ("sign", "muon")
+              for schedule in (BRANCHES + (["linear1", "linear3"] if kind == "muon" else []))]
+assert STAGE in ["anchor", *EXTENSIONS]
+EXTENDED = STAGE in EXTENSIONS
+SCHEDULE = STAGE.split("_")[-1]
 OUT = ROOT / STAGE
 STEPS = 18858 if STAGE == "anchor" else 5000
 
@@ -98,7 +103,7 @@ def main():
             for n,p in params.items():
                 p.copy_(weights[n])
         del weights
-        assert e.digest_model(model) == anchor_info["weight_sha256"]
+        assert e.digest_model(model) == anchor_info["weight_sha256"] == EXPECTED
     log("start", gpu=torch.cuda.get_device_name(), initial_sha256=e.digest_model(model))
     train = e.Tokens(corpus("train.bin"),16,1024)
     val = e.Tokens(corpus("val.bin"),8,1024,2026)
@@ -107,6 +112,20 @@ def main():
         opt = torch.optim.AdamW(groups, lr=.001, betas=(.9,.95), weight_decay=.1)
         sched = torch.optim.lr_scheduler.OneCycleLR(opt,.001,total_steps=STEPS,pct_start=1985/STEPS,
             anneal_strategy="cos",cycle_momentum=False,div_factor=100,final_div_factor=1)
+    elif EXTENDED:
+        if STAGE.startswith("sign_"):
+            from optim.sign import Signum
+            class MomentumSign(Signum):
+                def _init_state(self, example, state=None):
+                    state = super()._init_state(example, state)
+                    state["momentum_buffer"].zero_()
+                    return state
+            opt = MomentumSign(list(params.values()), lr=.0001, momentum=.9, dampening=.9)
+        else:
+            from optim.muon import Muon
+            opt = Muon(list(params.values()), lr=.0001, adamw_lr=.0001,
+                       momentum=.95, nesterov=True, ns_steps=5, adamw_betas=(.9,.95), adamw_wd=0)
+        maximum = float(SCHEDULE.removeprefix("fixed").removeprefix("linear"))
     else:
         opt = e.AdamWSpectralL1Reg(groups,lr=.0001,betas=(.9,.95),weight_decay=0,svt_interval=0)
         maximum = float(STAGE.removeprefix("fixed").removeprefix("linear"))
@@ -120,7 +139,7 @@ def main():
         if step == STEPS:
             break
         if not dense:
-            coef = maximum if STAGE.startswith("fixed") else maximum*step/(STEPS-1)
+            coef = maximum if SCHEDULE.startswith("fixed") else maximum*step/(STEPS-1)
             for group in opt.param_groups:
                 group["spectral_l1_reg_coef"] = coef
         model.train()
@@ -134,6 +153,11 @@ def main():
             total += loss.detach().item()
         torch.nn.utils.clip_grad_norm_(model.parameters(),.5,error_if_nonfinite=True)
         opt.step()
+        if EXTENDED and coef > 0:
+            with torch.no_grad():
+                for p in params.values():
+                    if p.ndim == 2:
+                        p.add_(e.zeropower_via_newtonschulz5(p, 5), alpha=-.0001*coef)
         if dense:
             sched.step()
         if step == 0 or (step+1)%20 == 0:
@@ -141,6 +165,10 @@ def main():
     info = dict(step=STEPS,weight_sha256=e.digest_model(model),loss=result["loss"],
                 mean_eff_rank=ranks["mean_effective_rank"])
     if dense:
+        if info["weight_sha256"] != EXPECTED:
+            log("hash_mismatch", expected=EXPECTED, **info)
+            e.write_json(OUT/"hash_mismatch.json",info)
+            raise RuntimeError("Replayed weights differ from the original anchor")
         guard(4*count+16_000_000)
         with (ROOT/"adamw.part").open("xb") as f:
             torch.save({n:p.detach().cpu() for n,p in params.items()},f)
@@ -149,10 +177,10 @@ def main():
     if not dense:
         with (ROOT/"cleanup.lock").open("a") as f:
             fcntl.flock(f,fcntl.LOCK_EX)
-            if all((ROOT/s/"done.json").is_file() for s in BRANCHES) and ANCHOR.exists():
+            if all((ROOT/s/"done.json").is_file() for s in (EXTENSIONS if EXTENDED else BRANCHES)) and ANCHOR.exists():
                 size = ANCHOR.stat().st_size
                 ANCHOR.unlink()
-                e.write_json(ROOT/"cleanup.json",dict(deleted=str(ANCHOR),bytes=size,remaining=list(map(str,ROOT.glob("*.pt")))))
+                e.write_json(ROOT/("optimizer-cleanup.json" if EXTENDED else "cleanup.json"),dict(deleted=str(ANCHOR),bytes=size,remaining=list(map(str,ROOT.glob("*.pt")))))
                 log("cleanup",bytes=size,remaining=len(list(ROOT.glob("*.pt"))))
     log("complete",**info)
 
