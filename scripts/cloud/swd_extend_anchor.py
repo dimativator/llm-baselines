@@ -14,3 +14,6 @@ with (root/"cleanup.lock").open("a") as lock:
     for p in ("/home/jovyan","/workspace-SR006.nfs2","/tmp"):
         s=os.statvfs(p)
         print(p,s.f_bavail*s.f_frsize,flush=True)
+    if not target.is_file():
+        assert (root/"cleanup.json").is_file(), "Missing checkpoint without cleanup receipt"
+        raise SystemExit(42)
