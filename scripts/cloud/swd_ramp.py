@@ -90,6 +90,22 @@ def main():
     if (OUT/"done.json").exists():
         raise RuntimeError("Stage already completed")
     threading.Thread(target=watch, daemon=True).start()
+    if EXTENDED:
+        anchor_dir = ROOT / "anchor"
+        ready = anchor_dir / "done.json"
+        log("waiting_for_anchor", expected_sha256=EXPECTED)
+        while not ready.exists():
+            if (anchor_dir / "hash_mismatch.json").exists() or (ROOT / "STOP").exists():
+                raise RuntimeError("Anchor replay stopped before verified weights became available")
+            with (anchor_dir / "worker.lock").open("r") as anchor_lock:
+                try:
+                    fcntl.flock(anchor_lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    pass
+                else:
+                    if not ready.exists():
+                        raise RuntimeError("Anchor worker exited without verified weights")
+            time.sleep(15)
     torch.set_num_threads(4)
     model = e.make_model(False)
     params = dict(model.named_parameters())
