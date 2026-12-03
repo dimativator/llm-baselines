@@ -1,0 +1,60 @@
+{
+  "campaign": "secant30m_20261203",
+  "platform": "Cloud.ru",
+  "dataset": "FineWeb-Edu",
+  "model": {
+    "n_embd": 320,
+    "n_layer": 10,
+    "n_head": 5,
+    "vocab_size": 50304,
+    "sequence_length": 1024,
+    "multiple_of": 256,
+    "rmsnorm_eps": 1e-05,
+    "bias": false,
+    "dropout": 0.0,
+    "init_std": 0.02,
+    "untied_embeds": false,
+    "moe": false,
+    "parallel_block": false
+  },
+  "parameters": 30030400,
+  "pretrain": {
+    "optimizer": "AdamW",
+    "wd": 0.1,
+    "steps": 4583,
+    "tokens_per_step": 131072,
+    "lr": 0.001,
+    "warmup_steps": 482,
+    "seed": 0,
+    "data_seed": 1337
+  },
+  "finetune": {
+    "initialization": "same immutable pretrain checkpoint",
+    "steps_per_run": 1146,
+    "seed": 0,
+    "data_stream": "matched across branches, after pretrain",
+    "tokens_per_step": 131072,
+    "peak_lr": 0.0001,
+    "secant_targets": [
+      0.5,
+      1,
+      3,
+      5,
+      10,
+      20
+    ],
+    "fixed_targets": [
+      1,
+      5,
+      10
+    ],
+    "stages": 29,
+    "stage_schedule": "equally spaced from target/29 to target",
+    "secant_multiplier": 0.5
+  },
+  "metrics": [
+    "validation CE",
+    "mean weighted effective rank",
+    "tokens per second"
+  ]
+}
