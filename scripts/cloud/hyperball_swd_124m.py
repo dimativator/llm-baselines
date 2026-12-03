@@ -104,5 +104,5 @@ def main(coef):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("coefficient", type=float, choices=[.1, .3, .5, .7, 1.])
+    parser.add_argument("coefficient", type=float, choices=[.1, .3, .5, .7, 1., 3., 5.])
     main(parser.parse_args().coefficient)
