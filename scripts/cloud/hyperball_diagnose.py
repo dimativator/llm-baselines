@@ -30,7 +30,7 @@ for root in [Path("/home/jovyan/mlsub-logs"), Path("/home/jovyan/shares/SR006.nf
                     log = stream.read().decode(errors="replace")
                 lines = [line[:600] for line in log.splitlines() if
                          re.search(r'DISK_GUARD|(?:Error|Exception):|No space left|not mounted|fatal:|exit code', line)
-                         and not re.search("token|api_key|authorization|password|https?://",line,re.I)]
+                         and not re.search("access_token|hf_token|hf_[A-Za-z0-9]{12,}|api_key|authorization|password|https?://",line,re.I)]
                 output[str(path)] = lines[-8:]
 description = json.dumps(output)[:25000]
 print(description, flush=True)
