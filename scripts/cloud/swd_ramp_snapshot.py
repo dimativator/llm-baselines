@@ -1,7 +1,7 @@
 """Read-only snapshot of campaign metrics on the shared home mount."""
 from pathlib import Path
 import json
-root = Path("/home/jovyan/dimativator/swd-optimizers-124m-20261203")
+root = Path("/home/jovyan/dimativator/swd-optimizers-124m-20261203-r2")
 for path in sorted(root.glob("*/metrics.jsonl")):
     rows = []
     for line in path.read_text().splitlines():

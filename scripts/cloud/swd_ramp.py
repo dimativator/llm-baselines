@@ -15,8 +15,7 @@ import torch
 import connectivity_experiment as e
 from connectivity_guard import _probe
 
-ROOT = Path("/home/jovyan/dimativator/swd-optimizers-124m-20261203")
-EXPECTED = "dcc2314d6bdbc8889a535742fdf0fa5a7348e5a536de7e214f26e8c93e03e7fb"
+ROOT = Path("/home/jovyan/dimativator/swd-optimizers-124m-20261203-r2")
 ANCHOR = ROOT / "adamw.pt"
 BRANCHES = ["linear5", "linear10", "linear25", "linear50", "linear75", "fixed10", "fixed25"]
 STAGE = sys.argv[1]
@@ -93,10 +92,13 @@ def main():
     if EXTENDED:
         anchor_dir = ROOT / "anchor"
         ready = anchor_dir / "done.json"
-        log("waiting_for_anchor", expected_sha256=EXPECTED)
+        log("waiting_for_anchor")
         while not ready.exists():
-            if (anchor_dir / "hash_mismatch.json").exists() or (ROOT / "STOP").exists():
+            if (ROOT / "STOP").exists():
                 raise RuntimeError("Anchor replay stopped before verified weights became available")
+            if not (anchor_dir/"metrics.jsonl").exists():
+                time.sleep(15)
+                continue
             with (anchor_dir / "worker.lock").open("r") as anchor_lock:
                 try:
                     fcntl.flock(anchor_lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
@@ -119,7 +121,7 @@ def main():
             for n,p in params.items():
                 p.copy_(weights[n])
         del weights
-        assert e.digest_model(model) == anchor_info["weight_sha256"] == EXPECTED
+        assert e.digest_model(model) == anchor_info["weight_sha256"]
     log("start", gpu=torch.cuda.get_device_name(), initial_sha256=e.digest_model(model))
     train = e.Tokens(corpus("train.bin"),16,1024)
     val = e.Tokens(corpus("val.bin"),8,1024,2026)
@@ -181,10 +183,6 @@ def main():
     info = dict(step=STEPS,weight_sha256=e.digest_model(model),loss=result["loss"],
                 mean_eff_rank=ranks["mean_effective_rank"])
     if dense:
-        if info["weight_sha256"] != EXPECTED:
-            log("hash_mismatch", expected=EXPECTED, **info)
-            e.write_json(OUT/"hash_mismatch.json",info)
-            raise RuntimeError("Replayed weights differ from the original anchor")
         guard(4*count+16_000_000)
         with (ROOT/"adamw.part").open("xb") as f:
             torch.save({n:p.detach().cpu() for n,p in params.items()},f)

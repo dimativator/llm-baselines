@@ -3,7 +3,7 @@ import json
 import time
 from pathlib import Path
 
-root = Path("/home/jovyan/dimativator/swd-optimizers-124m-20261203")
+root = Path("/home/jovyan/dimativator/swd-optimizers-124m-20261203-r2")
 path = root/"anchor"/"metrics.jsonl"
 for _ in range(120):
     if (root/"STOP").exists():
