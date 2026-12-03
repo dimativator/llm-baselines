@@ -37,7 +37,7 @@ print(description, flush=True)
 query = "mutation($input:UpsertBucketInput!){upsertBucket(input:$input){bucket{name}}}"
 fields = dict(name="inspect-hyperball-dec03",entityName="andrey",modelName="ns_weights",
               displayName="Hyperball worker disk and exit diagnostics",groupName="hyperball-startup-20261203",
-              description=description)
+              notes=description, summaryMetrics=json.dumps(output))
 key=os.environ["WANDB_API_KEY"]
 req=urllib.request.Request(os.environ["WANDB_BASE_URL"]+"/graphql",
     data=json.dumps(dict(query=query,variables={"input":fields})).encode(),

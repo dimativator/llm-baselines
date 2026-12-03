@@ -23,7 +23,7 @@ if code:
     query = """mutation($input:UpsertBucketInput!){upsertBucket(input:$input){bucket{name}}}"""
     fields = dict(name=uuid.uuid4().hex[:12], entityName="andrey", modelName="ns_weights",
                   displayName="Hyperball startup λ=" + sys.argv[1], groupName="hyperball-startup-20261203",
-                  description=("exit=" + str(code) + "\n" + "\n".join(tail)).replace(key, "[redacted]"))
+                  notes=("exit=" + str(code) + "\n" + "\n".join(tail)).replace(key, "[redacted]"))
     request = urllib.request.Request(os.environ["WANDB_BASE_URL"] + "/graphql",
             data=json.dumps(dict(query=query, variables={"input":fields})).encode(),
             headers={"Content-Type":"application/json","Authorization":"Basic " +
