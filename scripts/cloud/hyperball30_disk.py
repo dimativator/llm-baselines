@@ -5,7 +5,7 @@ import os
 import time
 from connectivity_guard import _probe
 
-ROOT = Path('/home/jovyan/dimativator/hyperball30_ramp_20261204')
+ROOT = Path('/home/jovyan/dimativator/hyperball30_high_20261204')
 DATA = Path('/workspace-SR006.nfs3/dimativator/spectral-wd-matched-tokenized')
 HOME = '/home/jovyan'
 NFS2 = '/workspace-SR006.nfs2'
