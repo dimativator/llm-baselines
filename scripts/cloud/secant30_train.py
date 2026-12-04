@@ -32,6 +32,12 @@ def train():
     out.mkdir(exist_ok=True, parents=True)
     lock = (out / 'worker.lock').open('a')
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if not dense and sys.argv[2:] == ['serial']:
+        if (out/'done.json').exists():
+            return
+        metrics = out/'metrics.jsonl'
+        if metrics.exists():
+            metrics.rename(out/f'metrics.previous.{time.time_ns()}.jsonl')
     if (out/'done.json').exists() or (out/'metrics.jsonl').exists():
         raise RuntimeError('Existing attempt requires inspection')
     threading.Thread(target=watch, daemon=True).start()
