@@ -17,7 +17,7 @@ pt = cfg['pretrain']
 
 ANCHOR = ROOT.parent/'secant30m_20261203/adamw.pt'
 DIGEST = '4502f195d3f8fb72f9dac82f6e0c9ec3288d0d1c6550a538904fa63b82074961'
-TARGETS = (100,200,300,400,500)
+TARGETS = (1000,2000,3000,4000,5000)
 steps = round(pt['steps'] / 4)
 
 def load_model(device):

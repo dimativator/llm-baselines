@@ -22,7 +22,7 @@ else:
             results[target] = dict(rows=[r for r in rows if r['event']=='validation'], done=json.loads((folder/'done.json').read_text()) if (folder/'done.json').exists() else None)
 cert = Path(__file__).with_suffix('.crt')
 encrypted = subprocess.run(['openssl','smime','-encrypt','-aes256','-binary','-outform','DER',str(cert)],input=json.dumps(results).encode(),stdout=subprocess.PIPE,check=True).stdout
-fields = dict(name='hyperball30-high-dec04-'+mode,entityName='andrey',modelName='ns_weights',displayName='Hyperball 30M metric retrieval',summaryMetrics=json.dumps(dict(payload=base64.b64encode(encrypted).decode())))
+fields = dict(name='hyperball30-1k-dec04-'+mode,entityName='andrey',modelName='ns_weights',displayName='Hyperball 30M metric retrieval',summaryMetrics=json.dumps(dict(payload=base64.b64encode(encrypted).decode())))
 query = 'mutation($input:UpsertBucketInput!){upsertBucket(input:$input){bucket{name}}}'
 request = urllib.request.Request('https://wandb-radfan.ru/graphql',data=json.dumps(dict(query=query,variables=dict(input=fields))).encode(),headers={'Content-Type':'application/json','Authorization':'Basic '+base64.b64encode(('api:'+os.environ['WANDB_API_KEY']).encode()).decode()})
 response=json.load(urllib.request.urlopen(request,timeout=40))
